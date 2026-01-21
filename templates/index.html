@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ewe-French Voice Translator</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/style.css') }}"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Ewe ↔ French Translator</h1>
+        <p class="subtitle">Real-time AI Voice Translation</p>
+      </header>
+
+      <main>
+        <div class="conversation-container">
+          <div id="conversation-log" class="conversation-log">
+            <!-- Dynamic content will appear here -->
+            <div class="empty-state">
+              <p>Start speaking to translate...</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls-area">
+          <div class="mic-controls">
+            <button class="mic-btn" id="btn-ewe" onclick="toggleRecording('ewe')">
+              <span class="icon">🎙️</span>
+              <span class="label">Speak Ewe</span>
+            </button>
+            <button class="mic-btn" id="btn-fra" onclick="toggleRecording('fra')">
+              <span class="icon">🎙️</span>
+              <span class="label">Parler Français</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="controls">
+          <audio id="audio-player" controls style="display: none"></audio>
+        </div>
+      </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  </body>
+</html>
