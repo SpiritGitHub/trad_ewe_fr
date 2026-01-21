@@ -90,8 +90,8 @@ brew install ffmpeg
 ### 2.1. Cloner le Projet
 
 ```bash
-git clone https://github.com/votre-username/trad-ewe-fr.git
-cd trad-ewe-fr
+git clone https://github.com/SpiritGitHub/trad_ewe_fr.git
+cd trad_ewe_fr
 ```
 
 ### 2.2. Créer un Environnement Virtuel
@@ -231,6 +231,7 @@ Les modèles de base sont généralistes. L'entraînement sur vos propres donné
 **Placer vos données** dans le dossier `data/` :
 
 **Pour STT (Reconnaissance vocale)** :
+vous pouvez choisire entre les deux
 
 ```
 data/
@@ -355,7 +356,7 @@ bleu = calculate_bleu(references, hypothesis)
 print(f"BLEU: {bleu:.2f}")
 ```
 
-### 6.3. Mode Production
+### 6.3. Mode Production ( Pas disonible fait mais prevu)
 
 Pour un déploiement en production :
 

@@ -64,8 +64,8 @@ Avant de commencer, assurez-vous d'avoir installé :
 **1. Cloner le dépôt**
 
 ```bash
-git clone https://github.com/votre-username/trad-ewe-fr.git
-cd trad-ewe-fr
+git clone https://github.com/SpiritGitHub/trad_ewe_fr.git
+cd trad_ewe_fr
 ```
 
 **2. Créer un environnement virtuel** (recommandé)
@@ -323,8 +323,8 @@ Ce projet est sous licence **MIT**. Voir le fichier [LICENSE](LICENSE) pour plus
 
 Pour toute question ou problème :
 
-- 📧 Email : votre-email@example.com
-- 💬 Issues : [GitHub Issues](https://github.com/votre-username/trad-ewe-fr/issues)
+- 📧 Email : spirtismileya@gma.com
+- 💬 Issues : [GitHub Issues](https://github.com/SpiritGitHub/trad_ewe_fr.git/issues)
 - 📖 Documentation : [docs/](docs/)
 
 ---
