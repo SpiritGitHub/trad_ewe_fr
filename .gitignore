@@ -51,7 +51,6 @@ venv.bak/
 # Logs
 *.log
 logs/
-*.log.*
 
 # Database
 *.db
@@ -64,14 +63,17 @@ logs/
 .env.*.local
 
 # Model files (peuvent être volumineux)
+models/
 *.pt
 *.pth
 *.h5
 *.pkl
 *.pickle
 *.ckpt
+*.safetensors
+*.bin
 checkpoints/
-models/saved/
+runs/
 
 # Data files (selon votre besoin)
 data/

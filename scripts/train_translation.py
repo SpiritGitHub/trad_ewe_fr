@@ -1,8 +1,31 @@
+import sys
+# Open with buffering=1 for line buffering
+log_file = open("train.log", "w", buffering=1)
+sys.stdout = log_file
+sys.stderr = log_file
+
 import os
+from pathlib import Path
+
+# Allow running this file directly: `python scripts/train_translation.py`
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from datasets import load_from_disk
-from transformers import AutoModelForSeq2SeqLM, AutoTokenizer, Seq2SeqTrainingArguments, Seq2SeqTrainer, DataCollatorForSeq2Seq
+from transformers import (
+    AutoModelForSeq2SeqLM,
+    AutoTokenizer,
+    Seq2SeqTrainingArguments,
+    Seq2SeqTrainer,
+    DataCollatorForSeq2Seq,
+    TrainerCallback,
+)
 import evaluate
 import numpy as np
+import torch
+
+from modules.logging_utils import log_training_metrics, log_evaluation_results
 
 # Configuration
 DATASET_PATH = "data/processed_dataset_translation"
@@ -12,6 +35,9 @@ SRC_LANG = "ewe_Latn" # NLLB code for Ewe
 TGT_LANG = "fra_Latn" # NLLB code for French
 
 def train_translation():
+    # Create output directory if it doesn't exist
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    
     print("Loading dataset...")
     try:
         dataset = load_from_disk(DATASET_PATH)
@@ -20,15 +46,42 @@ def train_translation():
         return
 
     print("Loading model and tokenizer...")
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-    model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_NAME)
+    # Configure NLLB tokenizer with explicit source and target languages
+    tokenizer = AutoTokenizer.from_pretrained(
+        MODEL_NAME,
+        src_lang=SRC_LANG,
+        tgt_lang=TGT_LANG,
+    )
+    # Ensure language codes are set for text_target handling
+    tokenizer.src_lang = SRC_LANG
+    tokenizer.tgt_lang = TGT_LANG
+    print("Tokenizer loaded.")
+    # Load the model; with transformers<2025 versions this will not enforce
+    # the torch>=2.6 constraint and will materialize weights normally.
+    print("Loading model...")
+    model = AutoModelForSeq2SeqLM.from_pretrained(
+        MODEL_NAME,
+        use_safetensors=True,
+        low_cpu_mem_usage=False,
+    )
+    print("Model loaded. Moving to CPU...")
+    # Manually ensure model is on CPU to avoid meta tensor issues
+    model.to("cpu")
+    print("Model moved to CPU.")
 
     # Preprocessing function
     def preprocess_function(examples):
-        inputs = [ex for ex in examples["ee"]]
-        targets = [ex for ex in examples["fr"]]
-        
-        model_inputs = tokenizer(inputs, text_target=targets, max_length=128, truncation=True)
+        # Ensure inputs and targets are strings and handle missing values
+        inputs = ["" if ex is None else str(ex) for ex in examples["ee"]]
+        targets = ["" if ex is None else str(ex) for ex in examples["fr"]]
+
+        # Tokenize source and target texts
+        model_inputs = tokenizer(
+            inputs,
+            text_target=targets,
+            max_length=128,
+            truncation=True,
+        )
         return model_inputs
 
     print("Tokenizing dataset...")
@@ -55,10 +108,35 @@ def train_translation():
         result = metric.compute(predictions=decoded_preds, references=decoded_labels)
         return {"bleu": result["score"]}
 
+
+    class MetricsLoggingCallback(TrainerCallback):
+        def __init__(self, model_type: str = "translation"):
+            self.model_type = model_type
+
+        def on_log(self, args, state, control, logs=None, **kwargs):
+            if not logs:
+                return
+
+            epoch_value = getattr(state, "epoch", None)
+            if epoch_value is None:
+                epoch_int = 0
+            else:
+                epoch_int = int(epoch_value)
+
+            metrics = dict(logs)
+            metrics["global_step"] = getattr(state, "global_step", None)
+
+            log_training_metrics(
+                model_type=self.model_type,
+                epoch=epoch_int,
+                metrics=metrics,
+                save_json=True,
+            )
+
     # Training Arguments
     training_args = Seq2SeqTrainingArguments(
         output_dir=OUTPUT_DIR,
-        evaluation_strategy="epoch",
+        eval_strategy="epoch",  # Changed from evaluation_strategy for newer transformers
         learning_rate=2e-5,
         per_device_train_batch_size=16,
         per_device_eval_batch_size=16,
@@ -66,7 +144,8 @@ def train_translation():
         save_total_limit=3,
         num_train_epochs=3,
         predict_with_generate=True,
-        fp16=True, # Use mixed precision if available
+        # Use mixed precision only when a CUDA device is available
+        fp16=torch.cuda.is_available(),
         push_to_hub=False,
     )
 
@@ -79,13 +158,25 @@ def train_translation():
         args=training_args,
         train_dataset=tokenized_datasets["train"],
         eval_dataset=tokenized_datasets["validation"] if "validation" in tokenized_datasets else tokenized_datasets["test"],
+        # Use tokenizer argument for compatibility with older transformers
         tokenizer=tokenizer,
         data_collator=data_collator,
         compute_metrics=compute_metrics,
+        callbacks=[MetricsLoggingCallback(model_type="translation")],
     )
 
     print("Starting training...")
     trainer.train()
+
+    eval_split_name = "validation" if "validation" in tokenized_datasets else "test"
+    print(f"Running final evaluation on {eval_split_name}...")
+    eval_results = trainer.evaluate()
+    log_evaluation_results(
+        model_type="translation",
+        dataset_name=eval_split_name,
+        metrics=eval_results,
+        save_json=True,
+    )
 
     print(f"Saving model to {OUTPUT_DIR}...")
     trainer.save_model(OUTPUT_DIR)
@@ -93,4 +184,13 @@ def train_translation():
     print("Done.")
 
 if __name__ == "__main__":
-    train_translation()
+    import sys
+    # Open with buffering=1 for line buffering
+    with open("train.log", "w", buffering=1) as f:
+        sys.stdout = f
+        sys.stderr = f
+        try:
+            train_translation()
+        except Exception as e:
+            import traceback
+            traceback.print_exc()

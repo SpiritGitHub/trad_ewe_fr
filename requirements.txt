@@ -15,4 +15,7 @@ openai-whisper
 pandas
 openpyxl
 sacrebleu
-pandas
+tensorboard
+sentencepiece
+protobuf
+tqdm

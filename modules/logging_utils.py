@@ -22,6 +22,9 @@ for log_dir in [TRAINING_LOGS_DIR, EVALUATION_LOGS_DIR, OPERATION_LOGS_DIR]:
     log_dir.mkdir(exist_ok=True)
 
 
+_TRAINING_RUN_FILES = {}
+
+
 def get_logger(name, log_file=None, level=logging.INFO):
     """
     Create a logger with console and file handlers
@@ -83,7 +86,12 @@ def log_training_metrics(model_type, epoch, metrics, save_json=True):
     
     # Save as JSON for analysis
     if save_json:
-        json_file = TRAINING_LOGS_DIR / f"{model_type}_metrics_{timestamp}.json"
+        # Keep a stable JSON file per training run so repeated on_log calls append
+        # instead of creating one file per callback.
+        json_file = _TRAINING_RUN_FILES.get(model_type)
+        if json_file is None:
+            json_file = TRAINING_LOGS_DIR / f"{model_type}_metrics_{timestamp}.json"
+            _TRAINING_RUN_FILES[model_type] = json_file
         
         # Load existing metrics if file exists
         if json_file.exists():
@@ -97,11 +105,13 @@ def log_training_metrics(model_type, epoch, metrics, save_json=True):
             }
         
         # Add current epoch metrics
-        all_metrics["epochs"].append({
-            "epoch": epoch,
-            "timestamp": datetime.now().isoformat(),
-            **metrics
-        })
+        all_metrics["epochs"].append(
+            {
+                "epoch": epoch,
+                "timestamp": datetime.now().isoformat(),
+                **metrics,
+            }
+        )
         
         # Save updated metrics
         with open(json_file, 'w', encoding='utf-8') as f:

@@ -2,6 +2,14 @@
 Example script showing how to use logging in training
 Update your train_stt.py and train_translation.py to include this logging
 """
+import sys
+from pathlib import Path
+
+# Allow running this file directly: `python scripts/example_training_with_logging.py`
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from modules.logging_utils import log_training_metrics, log_evaluation_results, analyze_training_progress
 from modules.evaluation import calculate_wer
 from transformers import Seq2SeqTrainer, Seq2SeqTrainingArguments
